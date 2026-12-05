@@ -1,6 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { Calendar, MapPin, CheckCircle, XCircle, Loader2, AlertCircle, Clock, Search, Filter, ChevronDown, ChevronUp } from 'lucide-react';
+import { Calendar, MapPin, CheckCircle, XCircle, Loader2, AlertCircle, Clock, Search, Filter, ChevronDown, ChevronUp, Trash2 } from 'lucide-react';
 import { useBookings } from '../../../contexts/BookingContext';
 import { Booking, BookingStatus } from '@/types/booking';
 
@@ -11,6 +11,16 @@ const AdminBookingsPage = () => {
   const [dateSort, setDateSort] = useState<'asc' | 'desc'>('desc');
   const [expandedBooking, setExpandedBooking] = useState<string | null>(null);
   const [isUpdating, setIsUpdating] = useState<Record<string, boolean>>({});
+  const [editingDates, setEditingDates] = useState<Record<string, string>>({});
+
+  const toInputDate = (dateVal: string | Date) => {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(new Date(dateVal));
+  };
 
   // Filter and sort bookings
   const filteredBookings = adminBookings
@@ -35,6 +45,45 @@ const AdminBookingsPage = () => {
       await refreshAdminBookings();
     } catch (error) {
       console.error('Failed to update booking status:', error);
+    } finally {
+      setIsUpdating(prev => ({ ...prev, [bookingId]: false }));
+    }
+  };
+
+  const handleDateUpdate = async (bookingId: string, fallbackDate: string | Date) => {
+    const newDate = editingDates[bookingId] ?? toInputDate(fallbackDate);
+    if (!newDate) return;
+    setIsUpdating(prev => ({ ...prev, [bookingId]: true }));
+    try {
+      const res = await fetch(`/api/admin/bookings/${bookingId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ date: newDate })
+      });
+      if (!res.ok) throw new Error('Failed to update booking date');
+      await refreshAdminBookings();
+    } catch (error) {
+      console.error('Failed to update booking date:', error);
+      alert('Failed to update booking date');
+    } finally {
+      setIsUpdating(prev => ({ ...prev, [bookingId]: false }));
+    }
+  };
+
+  const handleDeleteBooking = async (bookingId: string) => {
+    if (!window.confirm('Are you sure you want to permanently delete this booking?')) {
+      return;
+    }
+    setIsUpdating(prev => ({ ...prev, [bookingId]: true }));
+    try {
+      const res = await fetch(`/api/admin/bookings/${bookingId}`, {
+        method: 'DELETE'
+      });
+      if (!res.ok) throw new Error('Failed to delete booking');
+      await refreshAdminBookings();
+    } catch (error) {
+      console.error('Failed to delete booking:', error);
+      alert('Failed to delete booking');
     } finally {
       setIsUpdating(prev => ({ ...prev, [bookingId]: false }));
     }
@@ -276,6 +325,40 @@ const AdminBookingsPage = () => {
                                 {isUpdating[booking._id] && (
                                   <Loader2 className="h-4 w-4 animate-spin text-gray-500" />
                                 )}
+                              </div>
+
+                              <div className="flex items-center space-x-2">
+                                <label htmlFor={`date-${booking._id}`} className="text-sm font-medium text-gray-700">
+                                  Date:
+                                </label>
+                                <input
+                                  id={`date-${booking._id}`}
+                                  type="date"
+                                  value={editingDates[booking._id] ?? toInputDate(booking.date)}
+                                  onChange={(e) => setEditingDates(prev => ({ ...prev, [booking._id]: e.target.value }))}
+                                  disabled={isUpdating[booking._id]}
+                                  className="text-sm border border-gray-300 rounded-md px-2 py-1 focus:outline-none focus:ring-1 focus:ring-gray-500"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => handleDateUpdate(booking._id, booking.date)}
+                                  disabled={isUpdating[booking._id]}
+                                  className="text-xs bg-gray-900 text-white px-2.5 py-1.5 rounded-md hover:bg-gray-800 disabled:opacity-50"
+                                >
+                                  Save Date
+                                </button>
+                              </div>
+
+                              <div>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteBooking(booking._id)}
+                                  disabled={isUpdating[booking._id]}
+                                  className="inline-flex items-center text-xs text-red-600 hover:text-red-800 font-medium disabled:opacity-50"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5 mr-1" />
+                                  Delete Booking
+                                </button>
                               </div>
 
                               {booking.bookingDetails.specialRequirements && (
