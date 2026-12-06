@@ -153,34 +153,30 @@ const ProductsPage: React.FC = () => {
 
   const removeImage = async (index: number) => {
     const imageToRemove = uploadedImages[index];
-    
-    if (!imageToRemove?.publicId) {
-      console.error('No publicId available for this image');
-      return;
-    }
 
-    try {
-      const response = await fetch('/api/delete-image', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ publicId: imageToRemove.publicId }),
-      });
+    if (imageToRemove?.publicId) {
+      try {
+        const response = await fetch('/api/delete-image', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ publicId: imageToRemove.publicId }),
+        });
 
-      if (!response.ok) {
-        throw new Error('Failed to delete image from Cloudinary');
+        if (!response.ok) {
+          console.error('Failed to delete image from Cloudinary');
+        }
+      } catch (error) {
+        console.error('Error deleting image from Cloudinary:', error);
       }
-
-      setUploadedImages(prev => prev.filter((_, i) => i !== index));
-      setFormData(prev => ({
-        ...prev,
-        images: prev.images.filter((_, i) => i !== index)
-      }));
-
-    } catch (error) {
-      console.error('Error deleting image:', error);
     }
+
+    setUploadedImages(prev => prev.filter((_, i) => i !== index));
+    setFormData(prev => ({
+      ...prev,
+      images: prev.images.filter((_, i) => i !== index)
+    }));
   };
 
   const filteredProducts = products.filter(product => {
