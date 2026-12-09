@@ -3,6 +3,8 @@ import dbConnect from '@/lib/mongoose';
 import { BookingSettings } from '@/models/BookingSettings';
 import Booking from '@/models/Booking';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
   try {
     await dbConnect();
@@ -25,11 +27,12 @@ export async function GET() {
     // Fetch confirmed bookings
     const confirmedBookings = await Booking.find({ status: 'confirmed' }).select('date');
     const confirmedDates = confirmedBookings.map(b => {
-      const d = new Date(b.date);
-      const year = d.getFullYear();
-      const month = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
-      return `${year}-${month}-${day}`;
+      return new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Kolkata',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).format(new Date(b.date));
     });
     const uniqueConfirmedDates = Array.from(new Set(confirmedDates));
     
